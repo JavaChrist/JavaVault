@@ -427,16 +427,43 @@ button.app-brand:active:not(:disabled) {
   transform: scale(1.06);
 }
 .launcher-icon {
+  position: relative;
   width: 128px;
   height: 128px;
   border-radius: 28px;
-  overflow: hidden;
+  /* Visible pour laisser déborder la pastille d'expiration ; l'image est
+     arrondie via son propre border-radius ci-dessous. */
+  overflow: visible;
   display: grid;
   place-items: center;
   background: var(--surface-2);
   border: 1px solid var(--border);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
   transition: transform 0.15s ease, border-color 0.15s ease;
+}
+/* Pastille « à renouveler » sur l'icône du projet. */
+.launcher-dot {
+  position: absolute;
+  top: -6px;
+  left: -6px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #fff;
+  border: 2px solid var(--bg, #0b0f17);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+.launcher-dot--expired {
+  background: #ef4444;
+}
+.launcher-dot--soon {
+  background: #f59e0b;
 }
 .launcher-tile:hover:not(:disabled) .launcher-icon {
   border-color: var(--accent);
@@ -447,6 +474,7 @@ button.app-brand:active:not(:disabled) {
   height: 100%;
   object-fit: cover;
   display: block;
+  border-radius: inherit;
 }
 .launcher-name {
   font-weight: 600;

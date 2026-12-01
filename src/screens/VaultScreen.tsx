@@ -43,6 +43,27 @@ function expiryStatus(expiresAt: number): ExpiryStatus {
   return { kind: "ok", label: `Expire le ${date}` };
 }
 
+/**
+ * Résumé des entrées « à renouveler » d'un projet : nombre concerné (expirées
+ * ou proches de l'échéance) et pire statut rencontré, pour la pastille du lanceur.
+ */
+function projectExpiry(project: Project): {
+  count: number;
+  worst: "expired" | "soon" | null;
+} {
+  let count = 0;
+  let worst: "expired" | "soon" | null = null;
+  for (const e of project.entries) {
+    if (e.expiresAt === undefined) continue;
+    const k = expiryStatus(e.expiresAt).kind;
+    if (k === "ok") continue;
+    count += 1;
+    if (k === "expired") worst = "expired";
+    else if (worst === null) worst = "soon";
+  }
+  return { count, worst };
+}
+
 type ModalState =
   | { type: "project"; project?: Project }
   | { type: "entry"; entry?: VaultEntry; rubric?: Rubric }
@@ -773,7 +794,9 @@ function Dashboard({
   return (
     <div className="launcher">
       <div className="launcher-grid">
-        {projects.map((p) => (
+        {projects.map((p) => {
+          const expiry = projectExpiry(p);
+          return (
           <div className="launcher-cell" key={p.id}>
             <button
               type="button"
@@ -789,6 +812,19 @@ function Dashboard({
                     {p.name.trim().charAt(0).toUpperCase() || "?"}
                   </span>
                 )}
+                {expiry.worst && (
+                  <span
+                    className={`launcher-dot launcher-dot--${expiry.worst}`}
+                    title={
+                      expiry.worst === "expired"
+                        ? `${expiry.count} entrée(s) expirée(s) ou à renouveler`
+                        : `${expiry.count} entrée(s) à renouveler bientôt`
+                    }
+                    aria-label={`${expiry.count} entrée(s) à renouveler`}
+                  >
+                    {expiry.count}
+                  </span>
+                )}
               </span>
               <span className="launcher-name">{p.name}</span>
             </button>
@@ -802,7 +838,8 @@ function Dashboard({
               <EditIcon size={16} />
             </button>
           </div>
-        ))}
+          );
+        })}
         <div className="launcher-cell">
           <button
             type="button"
