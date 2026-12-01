@@ -65,6 +65,8 @@ export function VaultScreen() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [rubricFilter, setRubricFilter] = useState<Rubric | null>(null);
+  // Filtre « à renouveler » : n'affiche que les entrées expirées ou proches (≤ 30 j).
+  const [expiringOnly, setExpiringOnly] = useState(false);
   const [modal, setModal] = useState<ModalState>(null);
 
   const selected = useMemo(
@@ -359,7 +361,10 @@ export function VaultScreen() {
   const groupedEntries = useMemo(() => {
     if (!selected) return [];
     const filtered = selected.entries.filter(
-      (e) => !rubricFilter || e.rubric === rubricFilter,
+      (e) =>
+        (!rubricFilter || e.rubric === rubricFilter) &&
+        (!expiringOnly ||
+          (e.expiresAt !== undefined && expiryStatus(e.expiresAt).kind !== "ok")),
     );
     const byRubric = new Map<Rubric, VaultEntry[]>();
     for (const e of filtered) {
@@ -367,10 +372,16 @@ export function VaultScreen() {
       list.push(e);
       byRubric.set(e.rubric, list);
     }
+    // En mode « à renouveler », on trie par échéance la plus proche d'abord.
+    if (expiringOnly) {
+      for (const list of byRubric.values()) {
+        list.sort((a, b) => (a.expiresAt ?? Infinity) - (b.expiresAt ?? Infinity));
+      }
+    }
     // Sections de rubriques présentées par ordre alphabétique (« Autres » en dernier).
     const order = sortRubrics(Array.from(byRubric.keys()));
     return order.map((r) => [r, byRubric.get(r) as VaultEntry[]] as const);
-  }, [selected, rubricFilter]);
+  }, [selected, rubricFilter, expiringOnly]);
 
   // Toutes les rubriques du coffre (défaut + créées) + d'éventuelles rubriques
   // présentes dans les entrées mais absentes de la liste, par sécurité.
@@ -429,6 +440,7 @@ export function VaultScreen() {
             setSelectedId(null);
             setQuery("");
             setRubricFilter(null);
+            setExpiringOnly(false);
           }}
         >
           <img src="/icons/logo-192.png" alt="" />
@@ -492,6 +504,7 @@ export function VaultScreen() {
                       setSelectedId(p.id);
                       setQuery("");
                       setRubricFilter(null);
+                      setExpiringOnly(false);
                     }}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" || e.key === " ") {
@@ -535,6 +548,7 @@ export function VaultScreen() {
                 onOpen={(id) => {
                   setSelectedId(id);
                   setRubricFilter(null);
+                  setExpiringOnly(false);
                 }}
                 onCreate={() => setModal({ type: "project" })}
                 onEdit={(id) => {
@@ -620,7 +634,15 @@ export function VaultScreen() {
                 </button>
                 <button
                   className="chip"
+                  aria-pressed={expiringOnly}
                   style={{ marginLeft: "auto" }}
+                  title="N'afficher que les entrées expirées ou proches de l'échéance (≤ 30 j)"
+                  onClick={() => setExpiringOnly((v) => !v)}
+                >
+                  ⏳ À renouveler
+                </button>
+                <button
+                  className="chip"
                   title="Reclasser les entrées selon les rubriques (y compris les nouvelles)"
                   onClick={reanalyze}
                 >
@@ -645,16 +667,30 @@ export function VaultScreen() {
                 </div>
               ) : groupedEntries.length === 0 ? (
                 <div className="empty-state">
-                  <p>
-                    Aucune entrée dans la rubrique « {rubricFilter} » pour ce
-                    projet.
-                  </p>
-                  <button
-                    className="btn-primary"
-                    onClick={() => setModal({ type: "entry" })}
-                  >
-                    Ajouter une entrée ici
-                  </button>
+                  {expiringOnly ? (
+                    <>
+                      <p>
+                        Aucune entrée expirée ou proche de l'échéance
+                        {rubricFilter ? ` dans « ${rubricFilter} »` : ""}. 🎉
+                      </p>
+                      <button onClick={() => setExpiringOnly(false)}>
+                        Afficher toutes les entrées
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <p>
+                        Aucune entrée dans la rubrique « {rubricFilter} » pour ce
+                        projet.
+                      </p>
+                      <button
+                        className="btn-primary"
+                        onClick={() => setModal({ type: "entry" })}
+                      >
+                        Ajouter une entrée ici
+                      </button>
+                    </>
+                  )}
                 </div>
               ) : (
                 groupedEntries.map(([rubric, entries]) => (
