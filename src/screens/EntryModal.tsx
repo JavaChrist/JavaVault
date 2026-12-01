@@ -13,7 +13,7 @@ import {
   readFileAsText,
   saveFileAs,
 } from "@/utils/download";
-import type { EntryKind, Rubric, VaultEntry } from "@/vault/types";
+import { sortRubrics, type EntryKind, type Rubric, type VaultEntry } from "@/vault/types";
 
 export interface EntryDraft {
   name: string;
@@ -23,6 +23,24 @@ export interface EntryDraft {
   note: string;
   /** Nom du fichier joint (documents JSON / fichiers), utilisé au téléchargement. */
   fileName: string;
+  /** Date d'expiration (horodatage ms) ou undefined si aucune. */
+  expiresAt?: number;
+}
+
+/** Horodatage ms → valeur d'un <input type="date"> (yyyy-mm-dd), '' si absent. */
+function toDateInput(ts?: number): string {
+  if (!ts) return "";
+  const d = new Date(ts);
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${d.getFullYear()}-${mm}-${dd}`;
+}
+
+/** Valeur d'<input type="date"> → horodatage ms (minuit local) ou undefined. */
+function fromDateInput(value: string): number | undefined {
+  if (!value) return undefined;
+  const ts = new Date(`${value}T00:00:00`).getTime();
+  return Number.isNaN(ts) ? undefined : ts;
 }
 
 interface EntryModalProps {
@@ -57,6 +75,7 @@ export function EntryModal({
   // Separate from fileName so clearing the name while renaming keeps the card.
   const [hasFile, setHasFile] = useState(Boolean(initial?.fileName));
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [expires, setExpires] = useState(toDateInput(initial?.expiresAt));
   const [newRubric, setNewRubric] = useState("");
   const [addingRubric, setAddingRubric] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -68,6 +87,7 @@ export function EntryModal({
     value !== (initial?.value ?? "") ||
     note !== (initial?.note ?? "") ||
     fileName !== (initial?.fileName ?? "") ||
+    expires !== toDateInput(initial?.expiresAt) ||
     rubric !== (initial?.rubric ?? defaultRubric ?? rubrics[0] ?? "Autres") ||
     kind !== (initial?.kind ?? "value");
 
@@ -160,7 +180,15 @@ export function EntryModal({
       setError("La valeur ou le contenu est obligatoire.");
       return;
     }
-    onSave({ name: trimmedName, value, rubric, kind, note, fileName: hasFile ? fileName.trim() : "" });
+    onSave({
+      name: trimmedName,
+      value,
+      rubric,
+      kind,
+      note,
+      fileName: hasFile ? fileName.trim() : "",
+      expiresAt: fromDateInput(expires),
+    });
   };
 
   return (
@@ -221,7 +249,7 @@ export function EntryModal({
               value={rubric}
               onChange={(e) => onRubricChange(e.target.value)}
             >
-              {rubrics.map((r) => (
+              {sortRubrics(rubrics).map((r) => (
                 <option key={r} value={r}>
                   {r}
                 </option>
@@ -353,6 +381,32 @@ export function EntryModal({
           }
           style={{ minHeight: kind === "value" ? 110 : 160 }}
         />
+      </div>
+
+      <div className="field">
+        <label htmlFor="e-expires">Date d'expiration (facultatif)</label>
+        <div className="row" style={{ alignItems: "center" }}>
+          <input
+            id="e-expires"
+            type="date"
+            value={expires}
+            onChange={(e) => setExpires(e.target.value)}
+            style={{ maxWidth: 220 }}
+          />
+          {expires && (
+            <button
+              type="button"
+              className="btn-ghost btn-sm"
+              onClick={() => setExpires("")}
+            >
+              Effacer
+            </button>
+          )}
+        </div>
+        <p className="muted text-sm" style={{ marginTop: "0.3rem" }}>
+          Utile pour une clé API : une alerte visuelle s'affiche à l'approche de
+          l'échéance.
+        </p>
       </div>
 
       <div className="field">

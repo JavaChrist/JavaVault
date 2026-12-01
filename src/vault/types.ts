@@ -13,6 +13,18 @@ export const DEFAULT_RUBRICS = [
 
 export type Rubric = string;
 
+/**
+ * Trie les rubriques par ordre alphabétique (locale FR, insensible à la casse),
+ * en laissant toujours « Autres » en dernier (rubrique fourre-tout).
+ */
+export function sortRubrics(rubrics: Rubric[]): Rubric[] {
+  return [...rubrics].sort((a, b) => {
+    if (a === "Autres") return 1;
+    if (b === "Autres") return -1;
+    return a.localeCompare(b, "fr", { sensitivity: "base" });
+  });
+}
+
 /** Type de contenu d'une entrée. */
 // - "value" : paire clé/valeur (ex. variable d'environnement).
 // - "json"  : document JSON conservé tel quel.
@@ -30,6 +42,8 @@ export interface VaultEntry {
   note?: string;
   /** Pour un document JSON importé : nom de fichier d'origine. */
   fileName?: string;
+  /** Date d'expiration (horodatage ms, minuit local), ex. pour une clé API. */
+  expiresAt?: number;
   createdAt: number;
   updatedAt: number;
 }

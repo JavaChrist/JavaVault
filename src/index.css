@@ -229,6 +229,18 @@ button:focus-visible {
   color: var(--accent);
   border-color: rgba(34, 211, 238, 0.3);
 }
+/* Expiration proche : avertissement (ambre). */
+.badge-warn {
+  background: rgba(245, 158, 11, 0.14);
+  color: #f59e0b;
+  border-color: rgba(245, 158, 11, 0.35);
+}
+/* Expiration dépassée : danger (rouge). */
+.badge-danger {
+  background: rgba(239, 68, 68, 0.14);
+  color: #f87171;
+  border-color: rgba(239, 68, 68, 0.35);
+}
 
 .chip {
   display: inline-flex;

@@ -26,7 +26,22 @@ import { ConflictModal } from "@/sync/ConflictModal";
 import { useSync } from "@/sync/SyncContext";
 import { classifyNameWithRubrics } from "@/vault/classify";
 import { documentFileName, saveFileAs } from "@/utils/download";
-import { newId, type Project, type Rubric, type VaultEntry } from "@/vault/types";
+import { newId, sortRubrics, type Project, type Rubric, type VaultEntry } from "@/vault/types";
+
+// --- Expiration -------------------------------------------------------------
+
+type ExpiryStatus = { kind: "ok" | "soon" | "expired"; label: string };
+
+/** Statut d'expiration lisible (et sa couleur) pour l'horodatage donné. */
+function expiryStatus(expiresAt: number): ExpiryStatus {
+  const date = new Date(expiresAt).toLocaleDateString("fr-FR");
+  const dayMs = 86_400_000;
+  const days = Math.ceil((expiresAt - Date.now()) / dayMs);
+  if (days < 0) return { kind: "expired", label: `Expirée le ${date}` };
+  if (days === 0) return { kind: "soon", label: "Expire aujourd'hui" };
+  if (days <= 30) return { kind: "soon", label: `Expire dans ${days} j (${date})` };
+  return { kind: "ok", label: `Expire le ${date}` };
+}
 
 type ModalState =
   | { type: "project"; project?: Project }
@@ -139,6 +154,7 @@ export function VaultScreen() {
         e.kind = draft.kind;
         e.note = draft.note || undefined;
         e.fileName = draft.kind === "value" ? undefined : draft.fileName || undefined;
+        e.expiresAt = draft.expiresAt;
         e.updatedAt = now;
       } else {
         p.entries.push({
@@ -149,6 +165,7 @@ export function VaultScreen() {
           kind: draft.kind,
           note: draft.note || undefined,
           fileName: draft.kind === "value" ? undefined : draft.fileName || undefined,
+          expiresAt: draft.expiresAt,
           createdAt: now,
           updatedAt: now,
         });
@@ -262,6 +279,21 @@ export function VaultScreen() {
             {(entry.fileName?.split(".").pop() || "FICHIER").toUpperCase()}
           </span>
         )}
+        {entry.expiresAt &&
+          (() => {
+            const s = expiryStatus(entry.expiresAt);
+            const cls =
+              s.kind === "expired"
+                ? "badge badge-danger"
+                : s.kind === "soon"
+                  ? "badge badge-warn"
+                  : "badge";
+            return (
+              <span className={cls} title="Date d'expiration">
+                {s.label}
+              </span>
+            );
+          })()}
         {projectLabel && <span className="badge">{projectLabel}</span>}
         <div className="spacer" />
         {entry.kind !== "value" && (
@@ -335,7 +367,9 @@ export function VaultScreen() {
       list.push(e);
       byRubric.set(e.rubric, list);
     }
-    return Array.from(byRubric.entries());
+    // Sections de rubriques présentées par ordre alphabétique (« Autres » en dernier).
+    const order = sortRubrics(Array.from(byRubric.keys()));
+    return order.map((r) => [r, byRubric.get(r) as VaultEntry[]] as const);
   }, [selected, rubricFilter]);
 
   // Toutes les rubriques du coffre (défaut + créées) + d'éventuelles rubriques
@@ -343,7 +377,7 @@ export function VaultScreen() {
   const filterRubrics = useMemo(() => {
     const set = new Set<Rubric>(rubrics);
     if (selected) selected.entries.forEach((e) => set.add(e.rubric));
-    return Array.from(set);
+    return sortRubrics(Array.from(set));
   }, [rubrics, selected]);
 
   const createRubric = async (name: string) => {
