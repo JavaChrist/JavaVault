@@ -65,6 +65,8 @@ export interface Project {
   note?: string;
   /** Icône du projet : image 512×512 encodée en data URL (chiffrée comme le reste). */
   icon?: string;
+  /** Projet épinglé en tête de la page d'accueil (synchronisé avec le coffre). */
+  pinned?: boolean;
   entries: VaultEntry[];
   originals: ImportedOriginal[];
   createdAt: number;
