@@ -114,10 +114,6 @@ export function ProjectModal({ initial, onClose, onSave }: ProjectModalProps) {
       setError("Le nom du projet est obligatoire.");
       return;
     }
-    if (!initial && !icon) {
-      setError("Veuillez téléverser une icône (redimensionnée en 512×512).");
-      return;
-    }
     onSave({ name: trimmed, githubUrl: githubUrl.trim(), note, icon });
   };
 
@@ -137,7 +133,7 @@ export function ProjectModal({ initial, onClose, onSave }: ProjectModalProps) {
       }
     >
       <div className="field">
-        <label>Icône du projet (512×512)</label>
+        <label>Icône du projet (facultatif)</label>
         <div className="icon-picker">
           <div className="icon-preview" aria-hidden={!icon}>
             {icon ? (
@@ -168,8 +164,19 @@ export function ProjectModal({ initial, onClose, onSave }: ProjectModalProps) {
                   ? "Changer l'icône"
                   : "Téléverser une icône"}
             </button>
+            {icon && (
+              <button
+                type="button"
+                className="btn-ghost btn-sm"
+                onClick={() => setIcon("")}
+                disabled={processing}
+              >
+                Retirer l'icône
+              </button>
+            )}
             <p className="muted text-sm">
-              L'image est automatiquement recadrée et redimensionnée en 512×512.
+              Vous pourrez l'ajouter ou la changer plus tard. L'image est
+              recadrée et redimensionnée en 512×512.
             </p>
           </div>
         </div>
