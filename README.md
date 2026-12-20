@@ -33,6 +33,7 @@ npm run build      # build de production dans dist/
 npm run preview    # prévisualisation du build
 npm run lint       # ESLint
 npm run typecheck  # vérification des types
+npm test           # tests Vitest (dossier tests/)
 ```
 
 ### Note Windows / Application Control
@@ -133,15 +134,46 @@ Sur Vercel :
 
 1. **Créer le coffre** : choisir une phrase maître (≥ 10 caractères) et la
    confirmer. Un avertissement rappelle qu'elle est irrécupérable.
-2. **Projets** : créer un projet (nom, lien GitHub et note facultatifs).
+2. **Projets** : créer un projet (nom obligatoire ; icône, lien GitHub et note
+   facultatifs). Sans icône, l'initiale du nom s'affiche ; l'icône peut être
+   ajoutée, changée ou retirée plus tard via « Modifier le projet ».
 3. **Entrées** : ajouter clés, variables, URL ou documents JSON ; rubrique
    proposée automatiquement, valeurs masquées par défaut (bouton œil, copie).
+   Une date d'expiration facultative signale les clés à renouveler (voir
+   ci-dessous).
 4. **Import** : coller ou choisir un `.env.local`/JSON ; analyse **locale**,
    aperçu masqué, classement par rubrique, doublons signalés (aucun écrasement
    silencieux). L'original est conservé pour un téléchargement exact.
 5. **Export** : `.env` en clair (action explicite + rappel), téléchargement de
    l'original importé, ou **export de secours chiffré** de tout le coffre.
 6. **Verrouiller** : bouton dédié + auto-verrouillage.
+
+## Page d'accueil
+
+L'accueil du coffre déverrouillé regroupe les projets en trois sections :
+
+- **Épinglés** : l'étoile d'un projet le place en tête. L'épinglage est stocké
+  dans le coffre chiffré, donc synchronisé entre appareils.
+- **Récents** : les 6 derniers projets ouverts sur cet appareil (hors épinglés).
+- **Tous les projets** : ordre alphabétique, en icônes compactes ou en liste ;
+  le choix d'affichage est mémorisé sur l'appareil.
+
+La recherche affiche en accès direct les projets dont le nom correspond. Dans
+la colonne latérale, les projets épinglés passent en premier, puis l'ordre
+alphabétique.
+
+Côté sécurité, les récents et le choix d'affichage sont des préférences locales
+(`localStorage`) qui ne contiennent que des identifiants aléatoires de projets
+et un mode d'affichage : aucun nom, aucune valeur, rien de déchiffré.
+
+## Clés à renouveler
+
+- Chaque entrée peut porter une **date d'expiration** : « Expire dans N j » à
+  30 jours ou moins, « Expirée le … » une fois la date passée.
+- Le filtre **« À renouveler »** liste les entrées expirées ou proches, triées
+  par échéance.
+- Sur l'accueil, une **pastille** sur l'icône du projet indique le nombre de
+  clés à renouveler, colorée selon le cas le plus urgent.
 
 ## Générateur de mots de passe et secrets
 
@@ -158,6 +190,8 @@ d'une entrée (confirmation avant de remplacer une valeur existante).
   n'est enregistré que via le chiffrement existant du coffre.
 - Copie avec tentative d'effacement du presse-papiers après 30 s (selon ce que
   le navigateur permet).
+- La modale garde la même taille sur les 4 onglets (pas de saut d'un mode à
+  l'autre).
 - Tests : `npm test` (longueurs, catégories, exclusions, biais, configurations
   impossibles, absence de fuite).
 
@@ -178,10 +212,13 @@ src/
   storage/    IndexedDB (blob chiffré + révisions uniquement)
   vault/      Modèle, contexte (clé en mémoire), import .env, classement, secours
   firebase/   Initialisation conditionnelle (config publique VITE_*)
-  sync/        Firestore (push transactionnel), SyncProvider, conflit, indicateur
+  sync/       Firestore (push transactionnel), SyncProvider, conflit, indicateur
   pwa/        Mise à jour du service worker (modale « mise à jour disponible »)
+  generator/  Générateur local : aléa Web Crypto, modes, liste de mots FR, préférences
+  utils/      Presse-papiers, téléchargement, préférences d'accueil (récents, vue)
   components/ Modale, confirmation, toasts, champs secrets, icônes
   screens/    Écran de verrouillage et écran principal + modales
+tests/        Tests Vitest du générateur (aléa, configurations, absence de fuite)
 firestore.rules  Règles d'accès (UID autorisé unique)
 ```
 
