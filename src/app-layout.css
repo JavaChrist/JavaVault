@@ -774,3 +774,265 @@ button.app-brand:active:not(:disabled) {
   width: 100%;
   justify-content: flex-end;
 }
+
+/* --- Générateur de mots de passe et secrets -------------------------------- */
+
+.generator {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+.gen-tabs {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.gen-tab {
+  flex: 1 0 auto;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 0.4rem 0.8rem;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+.gen-tab[aria-selected="true"] {
+  background: var(--surface-3);
+  color: var(--text);
+  font-weight: 600;
+}
+.gen-output {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: #05080c;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.85rem 0.75rem 0.85rem 1rem;
+  min-height: 3.6rem;
+}
+.gen-value {
+  flex: 1;
+  min-width: 0;
+  font-family: ui-monospace, "SF Mono", "Cascadia Code", Consolas, monospace;
+  font-size: 1rem;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  word-break: break-all;
+  white-space: pre-wrap;
+  max-height: 7.5rem;
+  overflow: auto;
+}
+.gen-value.revealed {
+  color: var(--text);
+  letter-spacing: 0.02em;
+}
+.gen-output-actions {
+  display: flex;
+  gap: 0.1rem;
+  flex-shrink: 0;
+}
+.gen-strength {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.gen-strength-label {
+  font-weight: 650;
+  font-size: 0.92rem;
+}
+.gen-meter {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+.gen-meter-fill {
+  height: 100%;
+  border-radius: inherit;
+  transition: width 0.2s ease;
+}
+.lvl-0,
+.lvl-1 {
+  color: var(--danger);
+}
+.lvl-2 {
+  color: var(--warning);
+}
+.lvl-3,
+.lvl-4,
+.lvl-5 {
+  color: var(--success);
+}
+.gen-meter-fill.lvl-0,
+.gen-meter-fill.lvl-1 {
+  background: var(--danger);
+}
+.gen-meter-fill.lvl-2 {
+  background: var(--warning);
+}
+.gen-meter-fill.lvl-3,
+.gen-meter-fill.lvl-4,
+.gen-meter-fill.lvl-5 {
+  background: var(--success);
+}
+.gen-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding-top: 0.25rem;
+}
+.gen-presets,
+.gen-formats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.gen-preset {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  text-align: left;
+  padding: 0.55rem 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+.gen-preset strong {
+  font-size: 0.88rem;
+  color: var(--text);
+}
+.gen-preset span {
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+.gen-preset[aria-pressed="true"],
+.gen-preset[aria-checked="true"] {
+  background: var(--accent-soft);
+  border-color: rgba(34, 211, 238, 0.45);
+}
+.gen-preset[aria-pressed="true"] strong,
+.gen-preset[aria-checked="true"] strong {
+  color: var(--accent);
+}
+.gen-slider {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.gen-slider label,
+.gen-label {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.gen-label {
+  display: block;
+  margin-bottom: 0.35rem;
+}
+.gen-slider input[type="range"] {
+  flex: 1;
+  padding: 0;
+  border: none;
+  background: transparent;
+  accent-color: var(--accent);
+}
+.gen-number {
+  width: 4.5rem !important;
+  text-align: center;
+  font-weight: 650;
+  color: var(--accent);
+}
+.gen-count {
+  min-width: 2rem;
+  text-align: right;
+  font-weight: 650;
+  color: var(--accent);
+}
+.gen-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+.gen-check {
+  display: flex;
+  margin: 0;
+  color: var(--text);
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.gen-check input {
+  width: 1.05rem;
+  height: 1.05rem;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent);
+  flex-shrink: 0;
+}
+.gen-advanced {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.55rem 0.75rem;
+  background: var(--surface-2);
+}
+.gen-advanced summary {
+  cursor: pointer;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+.gen-advanced[open] summary {
+  margin-bottom: 0.7rem;
+}
+.gen-advanced code,
+.generator code {
+  font-size: 0.8rem;
+}
+.gen-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--border);
+  padding-top: 0.85rem;
+}
+.gen-footer .btn-primary {
+  margin-left: auto;
+}
+.gen-target {
+  margin-top: 0.9rem;
+}
+.gen-inline {
+  margin: 0.4rem 0 0.75rem;
+  padding: 0.85rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+@media (max-width: 520px) {
+  .gen-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-radius: var(--radius);
+  }
+  .gen-tab {
+    border-radius: var(--radius-sm);
+  }
+  .gen-presets,
+  .gen-formats {
+    grid-template-columns: 1fr;
+  }
+  .gen-footer > button {
+    flex: 1;
+  }
+}

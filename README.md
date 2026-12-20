@@ -143,6 +143,24 @@ Sur Vercel :
    l'original importé, ou **export de secours chiffré** de tout le coffre.
 6. **Verrouiller** : bouton dédié + auto-verrouillage.
 
+## Générateur de mots de passe et secrets
+
+Accessible depuis l'icône clé de l'en-tête, et via « Générer » dans le formulaire
+d'une entrée (confirmation avant de remplacer une valeur existante).
+
+- Modes : mot de passe (Standard 20, Renforcé 32, Maximal 64, Personnalisé 4 à
+  128), phrase secrète (6 mots par défaut, liste de 4 096 mots français), code
+  PIN, secrets techniques (HEX 128/256/512, Base64 et Base64URL 256 bits, UUID v4).
+- Aléa **Web Crypto** (`crypto.getRandomValues`) uniquement, tirage uniforme
+  sans biais modulo ; `Math.random` interdit (vérifié par les tests).
+- 100 % local : aucun appel réseau, aucun historique, aucun log. Seules les
+  préférences de génération sont mémorisées, jamais les valeurs ; un secret
+  n'est enregistré que via le chiffrement existant du coffre.
+- Copie avec tentative d'effacement du presse-papiers après 30 s (selon ce que
+  le navigateur permet).
+- Tests : `npm test` (longueurs, catégories, exclusions, biais, configurations
+  impossibles, absence de fuite).
+
 ## Sauvegarde et restauration
 
 - **Export de secours** (Exporter → « Export de secours ») : fichier JSON

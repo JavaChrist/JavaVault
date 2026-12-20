@@ -5,7 +5,8 @@ import { Modal } from "@/components/Modal";
 import { useConfirm } from "@/components/ConfirmProvider";
 import { classifyJson, classifyName } from "@/vault/classify";
 import { useToast } from "@/components/ToastProvider";
-import { DownloadIcon, FileIcon } from "@/components/icons";
+import { DownloadIcon, FileIcon, KeyIcon } from "@/components/icons";
+import { PasswordGenerator } from "@/components/PasswordGenerator";
 import {
   documentFileName,
   formatSize,
@@ -46,6 +47,8 @@ function fromDateInput(value: string): number | undefined {
 interface EntryModalProps {
   rubrics: Rubric[];
   initial?: VaultEntry;
+  /** Valeur pré-remplie (secret venant du générateur autonome). */
+  presetValue?: string;
   defaultRubric?: Rubric;
   onClose: () => void;
   onSave: (draft: EntryDraft) => void;
@@ -57,6 +60,7 @@ const NEW_RUBRIC = "__new__";
 export function EntryModal({
   rubrics,
   initial,
+  presetValue,
   defaultRubric,
   onClose,
   onSave,
@@ -65,7 +69,8 @@ export function EntryModal({
   const confirm = useConfirm();
   const toast = useToast();
   const [name, setName] = useState(initial?.name ?? "");
-  const [value, setValue] = useState(initial?.value ?? "");
+  const [value, setValue] = useState(initial?.value ?? presetValue ?? "");
+  const [showGenerator, setShowGenerator] = useState(false);
   const [rubric, setRubric] = useState<Rubric>(
     initial?.rubric ?? defaultRubric ?? rubrics[0] ?? "Autres",
   );
@@ -169,6 +174,26 @@ export function EntryModal({
     /\.([a-z0-9]{1,10})$/i.exec(documentFileName(name, fileName, kind))?.[1] ??
     "fichier"
   ).toUpperCase();
+
+  // Secret issu du générateur : confirmation avant d'écraser une valeur existante.
+  const applyGenerated = async (generated: string) => {
+    if (value && value !== generated) {
+      const ok = await confirm({
+        title: initial ? "Remplacer le secret actuel ?" : "Remplacer la valeur saisie ?",
+        message: initial
+          ? "La valeur enregistrée sera remplacée par le nouveau secret dès que vous cliquerez sur « Enregistrer ». Pensez à la mettre à jour chez le fournisseur."
+          : "La valeur déjà saisie sera remplacée par le secret généré.",
+        confirmLabel: "Remplacer",
+        cancelLabel: "Conserver",
+        danger: true,
+      });
+      if (!ok) return;
+    }
+    setValue(generated);
+    setShowGenerator(false);
+    setError(null);
+    toast.show(initial ? "Nouveau secret prêt à enregistrer" : "Secret inséré", "success");
+  };
 
   const save = () => {
     const trimmedName = name.trim();
@@ -362,13 +387,35 @@ export function EntryModal({
       )}
 
       <div className="field" style={{ marginTop: "0.9rem" }}>
-        <label htmlFor="e-value">
-          {kind === "json"
-            ? "Contenu JSON (ou collez-le)"
-            : kind === "file"
-              ? "Contenu du fichier"
-              : "Valeur ou contenu"}
-        </label>
+        <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
+          <label htmlFor="e-value">
+            {kind === "json"
+              ? "Contenu JSON (ou collez-le)"
+              : kind === "file"
+                ? "Contenu du fichier"
+                : "Valeur ou contenu"}
+          </label>
+          {kind === "value" && (
+            <button
+              type="button"
+              className="btn-ghost btn-sm"
+              aria-expanded={showGenerator}
+              onClick={() => setShowGenerator((v) => !v)}
+            >
+              <span className="row" style={{ gap: "0.35rem" }}>
+                <KeyIcon /> {showGenerator ? "Fermer le générateur" : "Générer"}
+              </span>
+            </button>
+          )}
+        </div>
+        {kind === "value" && showGenerator && (
+          <div className="gen-inline">
+            <PasswordGenerator
+              onUse={applyGenerated}
+              useLabel={initial ? "Remplacer par ce secret" : "Utiliser ce secret"}
+            />
+          </div>
+        )}
         <textarea
           id="e-value"
           value={value}

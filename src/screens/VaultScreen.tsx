@@ -15,6 +15,7 @@ import {
   PlusIcon,
   SearchIcon,
   SettingsIcon,
+  KeyIcon,
   StarIcon,
   TrashIcon,
 } from "@/components/icons";
@@ -23,6 +24,7 @@ import { EntryModal, type EntryDraft } from "./EntryModal";
 import { ImportModal, type ImportPayload } from "./ImportModal";
 import { ExportModal } from "./ExportModal";
 import { SettingsModal } from "./SettingsModal";
+import { GeneratorModal } from "./GeneratorModal";
 import { RubricModal } from "./RubricModal";
 import { SyncIndicator } from "@/sync/SyncIndicator";
 import { ConflictModal } from "@/sync/ConflictModal";
@@ -81,7 +83,8 @@ function byName(a: Project, b: Project): number {
 
 type ModalState =
   | { type: "project"; project?: Project }
-  | { type: "entry"; entry?: VaultEntry; rubric?: Rubric }
+  | { type: "entry"; entry?: VaultEntry; rubric?: Rubric; presetValue?: string }
+  | { type: "generator" }
   | { type: "import" }
   | { type: "export" }
   | { type: "settings" }
@@ -537,6 +540,14 @@ export function VaultScreen() {
         <SyncIndicator />
         <button
           className="btn-ghost btn-icon"
+          aria-label="Générateur de mots de passe et secrets"
+          title="Générateur de mots de passe et secrets"
+          onClick={() => setModal({ type: "generator" })}
+        >
+          <KeyIcon />
+        </button>
+        <button
+          className="btn-ghost btn-icon"
           aria-label="Réglages"
           title="Réglages"
           onClick={() => setModal({ type: "settings" })}
@@ -800,6 +811,7 @@ export function VaultScreen() {
         <EntryModal
           rubrics={rubrics}
           initial={modal.entry}
+          presetValue={modal.presetValue}
           defaultRubric={rubricFilter ?? undefined}
           onClose={() => setModal(null)}
           onSave={(draft) => saveEntry(draft, modal.entry)}
@@ -819,6 +831,17 @@ export function VaultScreen() {
           project={selected}
           onClose={() => setModal(null)}
           onExportBackup={exportBackup}
+        />
+      )}
+      {modal?.type === "generator" && (
+        <GeneratorModal
+          projects={projects}
+          defaultProjectId={selectedId}
+          onClose={() => setModal(null)}
+          onSaveToProject={(projectId, value) => {
+            openProject(projectId);
+            setModal({ type: "entry", presetValue: value });
+          }}
         />
       )}
       {modal?.type === "settings" && (
