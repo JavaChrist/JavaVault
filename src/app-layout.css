@@ -826,8 +826,13 @@ button.app-brand:active:not(:disabled) {
   color: var(--muted);
   word-break: break-all;
   white-space: pre-wrap;
-  max-height: 7.5rem;
+  /* Hauteur fixe (2 lignes) : la modale ne bouge pas d'un format à l'autre. */
+  height: 2.9rem;
+  line-height: 1.45rem;
+  display: grid;
+  align-content: safe center;
   overflow: auto;
+  align-self: center;
 }
 .gen-value.revealed {
   color: var(--text);
@@ -842,6 +847,23 @@ button.app-brand:active:not(:disabled) {
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
+}
+.gen-strength,
+.generator > .inline-error {
+  min-height: 2.1rem;
+  margin: 0;
+}
+/* Panneaux d'options superposés : hauteur du plus grand, onglet actif visible. */
+.gen-panels {
+  display: grid;
+}
+.gen-panel {
+  grid-area: 1 / 1;
+  align-content: start;
+}
+.gen-panel.is-hidden {
+  visibility: hidden;
+  pointer-events: none;
 }
 .gen-strength-label {
   font-weight: 650;

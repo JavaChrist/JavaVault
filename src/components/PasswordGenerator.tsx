@@ -128,6 +128,11 @@ export function PasswordGenerator({ onUse, useLabel = "Utiliser" }: PasswordGene
       );
   };
 
+  const panelProps = (mode: GeneratorMode) => ({
+    className: `gen-section gen-panel${prefs.mode === mode ? "" : " is-hidden"}`,
+    "aria-hidden": prefs.mode !== mode,
+  });
+
   const masked = result ? "•".repeat(Math.min(result.value.length, 48)) : "";
 
   return (
@@ -213,227 +218,224 @@ export function PasswordGenerator({ onUse, useLabel = "Utiliser" }: PasswordGene
         )
       )}
 
-      {prefs.mode === "password" && (
-        <div className="gen-section">
-          <div className="gen-presets">
-            {PASSWORD_PRESETS.map((p) => (
+        {/* Les 4 panneaux sont superposés dans la même cellule de grille : la
+          hauteur reste celle du plus grand, quel que soit l'onglet actif. */}
+      <div className="gen-panels">
+        <div {...panelProps("password")}>
+            <div className="gen-presets">
+              {PASSWORD_PRESETS.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  className="gen-preset"
+                  aria-pressed={prefs.password.length === p.length}
+                  onClick={() => updatePassword({ length: p.length })}
+                >
+                  <strong>{p.label}</strong>
+                  <span>
+                    {p.length} car. · {p.usage}
+                  </span>
+                </button>
+              ))}
               <button
-                key={p.id}
                 type="button"
                 className="gen-preset"
-                aria-pressed={prefs.password.length === p.length}
-                onClick={() => updatePassword({ length: p.length })}
+                aria-pressed={!preset}
+                onClick={() => document.getElementById(`${uid}-len`)?.focus()}
               >
-                <strong>{p.label}</strong>
+                <strong>Personnalisé</strong>
                 <span>
-                  {p.length} car. · {p.usage}
+                  {PASSWORD_MIN} à {PASSWORD_MAX} car. · Contraintes spécifiques
                 </span>
               </button>
-            ))}
-            <button
-              type="button"
-              className="gen-preset"
-              aria-pressed={!preset}
-              onClick={() => document.getElementById(`${uid}-len`)?.focus()}
-            >
-              <strong>Personnalisé</strong>
-              <span>
-                {PASSWORD_MIN} à {PASSWORD_MAX} car. · Contraintes spécifiques
-              </span>
-            </button>
-          </div>
+            </div>
 
-          <div className="gen-slider">
-            <label htmlFor={`${uid}-len`}>Longueur</label>
-            <input
-              id={`${uid}-len`}
-              type="range"
-              min={PASSWORD_MIN}
-              max={PASSWORD_MAX}
-              value={prefs.password.length}
-              onChange={(e) => updatePassword({ length: Number(e.target.value) })}
-            />
-            <input
-              type="number"
-              className="gen-number"
-              min={PASSWORD_MIN}
-              max={PASSWORD_MAX}
-              value={prefs.password.length}
-              aria-label="Longueur exacte"
-              onChange={(e) => {
-                const n = Math.round(Number(e.target.value));
-                if (Number.isFinite(n))
-                  updatePassword({ length: Math.min(PASSWORD_MAX, Math.max(PASSWORD_MIN, n)) });
-              }}
-            />
-          </div>
-          {prefs.password.length < pwMin && (
-            <p className="muted text-sm">Minimum {pwMin} caractères avec ces réglages.</p>
-          )}
+            <div className="gen-slider">
+              <label htmlFor={`${uid}-len`}>Longueur</label>
+              <input
+                id={`${uid}-len`}
+                type="range"
+                min={PASSWORD_MIN}
+                max={PASSWORD_MAX}
+                value={prefs.password.length}
+                onChange={(e) => updatePassword({ length: Number(e.target.value) })}
+              />
+              <input
+                type="number"
+                className="gen-number"
+                min={PASSWORD_MIN}
+                max={PASSWORD_MAX}
+                value={prefs.password.length}
+                aria-label="Longueur exacte"
+                onChange={(e) => {
+                  const n = Math.round(Number(e.target.value));
+                  if (Number.isFinite(n))
+                    updatePassword({ length: Math.min(PASSWORD_MAX, Math.max(PASSWORD_MIN, n)) });
+                }}
+              />
+            </div>
+            {prefs.password.length < pwMin && (
+              <p className="muted text-sm">Minimum {pwMin} caractères avec ces réglages.</p>
+            )}
 
-          <div className="gen-checks">
-            {(Object.keys(CHARSETS) as CharCategory[]).map((c) => (
-              <label key={c} className="gen-check">
+            <div className="gen-checks">
+              {(Object.keys(CHARSETS) as CharCategory[]).map((c) => (
+                <label key={c} className="gen-check">
+                  <input
+                    type="checkbox"
+                    checked={prefs.password[c]}
+                    onChange={(e) => updatePassword({ [c]: e.target.checked })}
+                  />
+                  {CATEGORY_LABELS[c]}
+                </label>
+              ))}
+              <label className="gen-check">
                 <input
                   type="checkbox"
-                  checked={prefs.password[c]}
-                  onChange={(e) => updatePassword({ [c]: e.target.checked })}
+                  checked={prefs.password.excludeAmbiguous}
+                  onChange={(e) => updatePassword({ excludeAmbiguous: e.target.checked })}
                 />
-                {CATEGORY_LABELS[c]}
+                Exclure les caractères ambigus (0 O o 1 l I |)
               </label>
-            ))}
-            <label className="gen-check">
-              <input
-                type="checkbox"
-                checked={prefs.password.excludeAmbiguous}
-                onChange={(e) => updatePassword({ excludeAmbiguous: e.target.checked })}
-              />
-              Exclure les caractères ambigus (0 O o 1 l I |)
-            </label>
+            </div>
+
+            <details className="gen-advanced" open={!!(prefs.password.required || prefs.password.forbidden)}>
+              <summary>Contraintes du fournisseur</summary>
+              <div className="field">
+                <label htmlFor={`${uid}-req`}>Caractères imposés (chacun au moins une fois)</label>
+                <input
+                  id={`${uid}-req`}
+                  className="mono"
+                  value={prefs.password.required}
+                  onChange={(e) => updatePassword({ required: e.target.value })}
+                  placeholder="ex. #"
+                  spellCheck={false}
+                  autoComplete="off"
+                />
+              </div>
+              <div className="field">
+                <label htmlFor={`${uid}-forb`}>Caractères interdits</label>
+                <input
+                  id={`${uid}-forb`}
+                  className="mono"
+                  value={prefs.password.forbidden}
+                  onChange={(e) => updatePassword({ forbidden: e.target.value })}
+                  placeholder={"ex. <>'\"\\"}
+                  spellCheck={false}
+                  autoComplete="off"
+                />
+              </div>
+              <p className="muted text-sm">
+                Spéciaux par défaut : <code>{CHARSETS.symbols}</code> (sans guillemets ni
+                antislash, pour rester sûrs dans un .env ou un shell).
+              </p>
+            </details>
           </div>
 
-          <details className="gen-advanced" open={!!(prefs.password.required || prefs.password.forbidden)}>
-            <summary>Contraintes du fournisseur</summary>
-            <div className="field">
-              <label htmlFor={`${uid}-req`}>Caractères imposés (chacun au moins une fois)</label>
+          <div {...panelProps("passphrase")}>
+            <div className="gen-slider">
+              <label htmlFor={`${uid}-words`}>Nombre de mots</label>
               <input
-                id={`${uid}-req`}
-                className="mono"
-                value={prefs.password.required}
-                onChange={(e) => updatePassword({ required: e.target.value })}
-                placeholder="ex. #"
-                spellCheck={false}
-                autoComplete="off"
+                id={`${uid}-words`}
+                type="range"
+                min={PASSPHRASE_MIN_WORDS}
+                max={PASSPHRASE_MAX_WORDS}
+                value={prefs.passphrase.words}
+                onChange={(e) => updatePassphrase({ words: Number(e.target.value) })}
               />
+              <span className="gen-count">{prefs.passphrase.words}</span>
             </div>
             <div className="field">
-              <label htmlFor={`${uid}-forb`}>Caractères interdits</label>
-              <input
-                id={`${uid}-forb`}
-                className="mono"
-                value={prefs.password.forbidden}
-                onChange={(e) => updatePassword({ forbidden: e.target.value })}
-                placeholder={"ex. <>'\"\\"}
-                spellCheck={false}
-                autoComplete="off"
-              />
+              <span className="gen-label">Séparateur</span>
+              <div className="row" style={{ gap: "0.4rem", flexWrap: "wrap" }}>
+                {Object.entries(SEPARATOR_LABELS).map(([sep, label]) => (
+                  <button
+                    key={label}
+                    type="button"
+                    className="chip"
+                    aria-pressed={prefs.passphrase.separator === sep}
+                    onClick={() => updatePassphrase({ separator: sep })}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="gen-checks">
+              <label className="gen-check">
+                <input
+                  type="checkbox"
+                  checked={prefs.passphrase.capitalize}
+                  onChange={(e) => updatePassphrase({ capitalize: e.target.checked })}
+                />
+                Majuscule en tête de chaque mot
+              </label>
+              <label className="gen-check">
+                <input
+                  type="checkbox"
+                  checked={prefs.passphrase.addDigit}
+                  onChange={(e) => updatePassphrase({ addDigit: e.target.checked })}
+                />
+                Ajouter un chiffre
+              </label>
             </div>
             <p className="muted text-sm">
-              Spéciaux par défaut : <code>{CHARSETS.symbols}</code> (sans guillemets ni
-              antislash, pour rester sûrs dans un .env ou un shell).
+              Mots tirés dans une liste de 4 096 mots français courants (12 bits par mot).
+              Mémorisable, idéal pour le mot de passe maître d'un appareil.
             </p>
-          </details>
-        </div>
-      )}
-
-      {prefs.mode === "passphrase" && (
-        <div className="gen-section">
-          <div className="gen-slider">
-            <label htmlFor={`${uid}-words`}>Nombre de mots</label>
-            <input
-              id={`${uid}-words`}
-              type="range"
-              min={PASSPHRASE_MIN_WORDS}
-              max={PASSPHRASE_MAX_WORDS}
-              value={prefs.passphrase.words}
-              onChange={(e) => updatePassphrase({ words: Number(e.target.value) })}
-            />
-            <span className="gen-count">{prefs.passphrase.words}</span>
           </div>
-          <div className="field">
-            <span className="gen-label">Séparateur</span>
-            <div className="row" style={{ gap: "0.4rem", flexWrap: "wrap" }}>
-              {Object.entries(SEPARATOR_LABELS).map(([sep, label]) => (
+
+          <div {...panelProps("pin")}>
+            <div className="gen-slider">
+              <label htmlFor={`${uid}-pin`}>Nombre de chiffres</label>
+              <input
+                id={`${uid}-pin`}
+                type="range"
+                min={PIN_MIN}
+                max={PIN_MAX}
+                value={prefs.pinLength}
+                onChange={(e) => update({ pinLength: Number(e.target.value) })}
+              />
+              <span className="gen-count">{prefs.pinLength}</span>
+            </div>
+            <p className="muted text-sm">
+              Un code PIN n'est sûr que sur un appareil ou une application qui limite le
+              nombre d'essais.
+            </p>
+          </div>
+
+          <div {...panelProps("technical")}>
+            <div className="gen-formats" role="radiogroup" aria-label="Format">
+              {TECHNICAL_FORMATS.map((f) => (
                 <button
-                  key={label}
+                  key={f.id}
                   type="button"
-                  className="chip"
-                  aria-pressed={prefs.passphrase.separator === sep}
-                  onClick={() => updatePassphrase({ separator: sep })}
+                  role="radio"
+                  aria-checked={prefs.technical === f.id}
+                  className="gen-preset"
+                  onClick={() => update({ technical: f.id })}
                 >
-                  {label}
+                  <strong>{f.label}</strong>
+                  <span>
+                    {f.length} car. · {f.usage}
+                  </span>
                 </button>
               ))}
             </div>
+            {technical && !technical.secret ? (
+              <p className="callout callout-warning">
+                Un UUID est un identifiant unique, pas un secret : ne l'utilisez pas comme
+                clé ou mot de passe.
+              </p>
+            ) : (
+              <p className="muted text-sm">
+                Pour une clé de chiffrement, préférez une clé dédiée générée par{" "}
+                <code>crypto.subtle.generateKey()</code> plutôt qu'un secret texte.
+              </p>
+            )}
           </div>
-          <div className="gen-checks">
-            <label className="gen-check">
-              <input
-                type="checkbox"
-                checked={prefs.passphrase.capitalize}
-                onChange={(e) => updatePassphrase({ capitalize: e.target.checked })}
-              />
-              Majuscule en tête de chaque mot
-            </label>
-            <label className="gen-check">
-              <input
-                type="checkbox"
-                checked={prefs.passphrase.addDigit}
-                onChange={(e) => updatePassphrase({ addDigit: e.target.checked })}
-              />
-              Ajouter un chiffre
-            </label>
-          </div>
-          <p className="muted text-sm">
-            Mots tirés dans une liste de 4 096 mots français courants (12 bits par mot).
-            Mémorisable, idéal pour le mot de passe maître d'un appareil.
-          </p>
-        </div>
-      )}
 
-      {prefs.mode === "pin" && (
-        <div className="gen-section">
-          <div className="gen-slider">
-            <label htmlFor={`${uid}-pin`}>Nombre de chiffres</label>
-            <input
-              id={`${uid}-pin`}
-              type="range"
-              min={PIN_MIN}
-              max={PIN_MAX}
-              value={prefs.pinLength}
-              onChange={(e) => update({ pinLength: Number(e.target.value) })}
-            />
-            <span className="gen-count">{prefs.pinLength}</span>
-          </div>
-          <p className="muted text-sm">
-            Un code PIN n'est sûr que sur un appareil ou une application qui limite le
-            nombre d'essais.
-          </p>
-        </div>
-      )}
-
-      {prefs.mode === "technical" && (
-        <div className="gen-section">
-          <div className="gen-formats" role="radiogroup" aria-label="Format">
-            {TECHNICAL_FORMATS.map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                role="radio"
-                aria-checked={prefs.technical === f.id}
-                className="gen-preset"
-                onClick={() => update({ technical: f.id })}
-              >
-                <strong>{f.label}</strong>
-                <span>
-                  {f.length} car. · {f.usage}
-                </span>
-              </button>
-            ))}
-          </div>
-          {technical && !technical.secret ? (
-            <p className="callout callout-warning">
-              Un UUID est un identifiant unique, pas un secret : ne l'utilisez pas comme
-              clé ou mot de passe.
-            </p>
-          ) : (
-            <p className="muted text-sm">
-              Pour une clé de chiffrement, préférez une clé dédiée générée par{" "}
-              <code>crypto.subtle.generateKey()</code> plutôt qu'un secret texte.
-            </p>
-          )}
-        </div>
-      )}
+      </div>
 
       <div className="gen-footer">
         <button type="button" onClick={onCopy} disabled={!result}>
