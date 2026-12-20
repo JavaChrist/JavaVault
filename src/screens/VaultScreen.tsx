@@ -9,10 +9,13 @@ import { SecretValue } from "@/components/SecretValue";
 import {
   DownloadIcon,
   EditIcon,
+  GridIcon,
+  ListIcon,
   LockIcon,
   PlusIcon,
   SearchIcon,
   SettingsIcon,
+  StarIcon,
   TrashIcon,
 } from "@/components/icons";
 import { ProjectModal, type ProjectDraft } from "./ProjectModal";
@@ -26,6 +29,13 @@ import { ConflictModal } from "@/sync/ConflictModal";
 import { useSync } from "@/sync/SyncContext";
 import { classifyNameWithRubrics } from "@/vault/classify";
 import { documentFileName, saveFileAs } from "@/utils/download";
+import {
+  loadHomeView,
+  loadRecentIds,
+  pushRecentId,
+  saveHomeView,
+  type HomeView,
+} from "@/utils/homePrefs";
 import { newId, sortRubrics, type Project, type Rubric, type VaultEntry } from "@/vault/types";
 
 // --- Expiration -------------------------------------------------------------
@@ -64,6 +74,11 @@ function projectExpiry(project: Project): {
   return { count, worst };
 }
 
+/** Tri alphabétique des projets (locale FR, insensible à la casse). */
+function byName(a: Project, b: Project): number {
+  return a.name.localeCompare(b.name, "fr", { sensitivity: "base" });
+}
+
 type ModalState =
   | { type: "project"; project?: Project }
   | { type: "entry"; entry?: VaultEntry; rubric?: Rubric }
@@ -89,6 +104,26 @@ export function VaultScreen() {
   // Filtre « à renouveler » : n'affiche que les entrées expirées ou proches (≤ 30 j).
   const [expiringOnly, setExpiringOnly] = useState(false);
   const [modal, setModal] = useState<ModalState>(null);
+  // Projets ouverts récemment sur cet appareil (identifiants seulement).
+  const [recentIds, setRecentIds] = useState<string[]>(loadRecentIds);
+
+  // Liste latérale : épinglés d'abord, puis ordre alphabétique.
+  const sortedProjects = useMemo(
+    () =>
+      [...projects].sort(
+        (a, b) => Number(!!b.pinned) - Number(!!a.pinned) || byName(a, b),
+      ),
+    [projects],
+  );
+
+  /** Ouvre un projet depuis l'accueil, la liste ou la recherche. */
+  const openProject = (id: string) => {
+    setSelectedId(id);
+    setQuery("");
+    setRubricFilter(null);
+    setExpiringOnly(false);
+    setRecentIds(pushRecentId(id));
+  };
 
   const selected = useMemo(
     () => projects.find((p) => p.id === selectedId) ?? null,
@@ -119,6 +154,7 @@ export function VaultScreen() {
       });
     });
     setSelectedId(id);
+    setRecentIds(pushRecentId(id));
     setModal(null);
     toast.show("Projet créé", "success");
   };
@@ -135,6 +171,17 @@ export function VaultScreen() {
     });
     setModal(null);
     toast.show("Projet mis à jour", "success");
+  };
+
+  const togglePin = async (project: Project) => {
+    const pinned = !project.pinned;
+    await update((v) => {
+      const p = v.projects.find((x) => x.id === project.id);
+      if (!p) return;
+      if (pinned) p.pinned = true;
+      else delete p.pinned;
+    });
+    toast.show(pinned ? "Projet épinglé" : "Projet désépinglé", "info");
   };
 
   const deleteProject = async (project: Project) => {
@@ -377,6 +424,15 @@ export function VaultScreen() {
       .filter((r) => r.entries.length > 0);
   }, [projects, q, searching]);
 
+  // Projets dont le nom correspond à la recherche : accès direct en tête.
+  const matchingProjects = useMemo(
+    () =>
+      searching
+        ? projects.filter((p) => p.name.toLowerCase().includes(q)).sort(byName)
+        : [],
+    [projects, q, searching],
+  );
+
   // --- Entrées du projet sélectionné, groupées par rubrique ----------------
 
   const groupedEntries = useMemo(() => {
@@ -515,27 +571,28 @@ export function VaultScreen() {
               <div className="empty-state text-sm">Aucun projet.</div>
             ) : (
               <ul className="project-list">
-                {projects.map((p) => (
+                {sortedProjects.map((p) => (
                   <li
                     key={p.id}
                     className="project-item"
                     aria-selected={!searching && p.id === selectedId}
                     tabIndex={0}
-                    onClick={() => {
-                      setSelectedId(p.id);
-                      setQuery("");
-                      setRubricFilter(null);
-                      setExpiringOnly(false);
-                    }}
+                    onClick={() => openProject(p.id)}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" || e.key === " ") {
                         e.preventDefault();
-                        setSelectedId(p.id);
-                        setQuery("");
+                        openProject(p.id);
                       }
                     }}
                   >
-                    <span className="name">{p.name}</span>
+                    <span className="name">
+                      {p.pinned && (
+                        <span className="pin-mark" aria-label="Épinglé">
+                          <StarIcon size={12} filled />
+                        </span>
+                      )}
+                      {p.name}
+                    </span>
                     <span className="meta">
                       {p.entries.length} entrée(s)
                       {p.originals.length > 0 && ` · ${p.originals.length} original(aux)`}
@@ -549,7 +606,13 @@ export function VaultScreen() {
 
         <main className="content-pane">
           {searching ? (
-            <SearchView results={searchResults} renderEntry={renderEntry} query={query} />
+            <SearchView
+              results={searchResults}
+              projects={matchingProjects}
+              onOpenProject={openProject}
+              renderEntry={renderEntry}
+              query={query}
+            />
           ) : !selected ? (
             projects.length === 0 ? (
               <div className="empty-state">
@@ -566,11 +629,9 @@ export function VaultScreen() {
             ) : (
               <Dashboard
                 projects={projects}
-                onOpen={(id) => {
-                  setSelectedId(id);
-                  setRubricFilter(null);
-                  setExpiringOnly(false);
-                }}
+                recentIds={recentIds}
+                onOpen={openProject}
+                onTogglePin={togglePin}
                 onCreate={() => setModal({ type: "project" })}
                 onEdit={(id) => {
                   const project = projects.find((p) => p.id === id);
@@ -778,82 +839,254 @@ export function VaultScreen() {
   );
 }
 
-// --- Tableau de bord (grille d'icônes de projets) ----------------------------
+// --- Tableau de bord (accueil : épinglés, récents, tous les projets) --------
+
+/** Icône d'un projet (image ou initiale), avec la pastille « à renouveler ». */
+function ProjectIcon({ project, withDot = false }: { project: Project; withDot?: boolean }) {
+  const expiry = withDot ? projectExpiry(project) : null;
+  return (
+    <span className="launcher-icon">
+      {project.icon ? (
+        <img src={project.icon} alt="" />
+      ) : (
+        <span className="icon-placeholder">
+          {project.name.trim().charAt(0).toUpperCase() || "?"}
+        </span>
+      )}
+      {expiry?.worst && (
+        <span
+          className={`launcher-dot launcher-dot--${expiry.worst}`}
+          title={
+            expiry.worst === "expired"
+              ? `${expiry.count} entrée(s) expirée(s) ou à renouveler`
+              : `${expiry.count} entrée(s) à renouveler bientôt`
+          }
+          aria-label={`${expiry.count} entrée(s) à renouveler`}
+        >
+          {expiry.count}
+        </span>
+      )}
+    </span>
+  );
+}
+
+type TileActions = {
+  onOpen: (id: string) => void;
+  onEdit: (id: string) => void;
+  onTogglePin: (project: Project) => void;
+};
+
+/** Boutons secondaires d'un projet (épingler, modifier). */
+function ProjectActions({
+  project,
+  onEdit,
+  onTogglePin,
+}: { project: Project } & Omit<TileActions, "onOpen">) {
+  return (
+    <div className="launcher-actions">
+      <button
+        type="button"
+        className={`launcher-action${project.pinned ? " is-pinned" : ""}`}
+        onClick={() => onTogglePin(project)}
+        aria-pressed={!!project.pinned}
+        aria-label={project.pinned ? `Désépingler ${project.name}` : `Épingler ${project.name}`}
+        title={project.pinned ? "Retirer des épinglés" : "Épingler en haut de l'accueil"}
+      >
+        <StarIcon size={15} filled={!!project.pinned} />
+      </button>
+      <button
+        type="button"
+        className="launcher-action"
+        onClick={() => onEdit(project.id)}
+        aria-label={`Modifier ${project.name}`}
+        title="Modifier le projet / l'icône"
+      >
+        <EditIcon size={15} />
+      </button>
+    </div>
+  );
+}
+
+function ProjectTile({ project, ...actions }: { project: Project } & TileActions) {
+  return (
+    <div className="launcher-cell">
+      <button
+        type="button"
+        className="launcher-tile"
+        onClick={() => actions.onOpen(project.id)}
+        title={project.name}
+      >
+        <ProjectIcon project={project} withDot />
+        <span className="launcher-name">{project.name}</span>
+      </button>
+      <ProjectActions project={project} {...actions} />
+    </div>
+  );
+}
+
+function ProjectRow({ project, ...actions }: { project: Project } & TileActions) {
+  const expiry = projectExpiry(project);
+  return (
+    <li className="launcher-row">
+      <button
+        type="button"
+        className="launcher-row-main"
+        onClick={() => actions.onOpen(project.id)}
+        title={project.name}
+      >
+        <ProjectIcon project={project} />
+        <span className="launcher-row-text">
+          <span className="launcher-name">{project.name}</span>
+          <span className="muted text-sm">{project.entries.length} entrée(s)</span>
+        </span>
+        {expiry.worst && (
+          <span
+            className={`badge ${expiry.worst === "expired" ? "badge-danger" : "badge-warn"}`}
+          >
+            {expiry.count} à renouveler
+          </span>
+        )}
+      </button>
+      <ProjectActions project={project} {...actions} />
+    </li>
+  );
+}
+
+function HomeSection({
+  title,
+  actions,
+  children,
+}: {
+  title: ReactNode;
+  actions?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section className="home-section">
+      <div className="home-section-head">
+        <h4 className="home-section-title">{title}</h4>
+        {actions}
+      </div>
+      {children}
+    </section>
+  );
+}
 
 function Dashboard({
   projects,
+  recentIds,
   onOpen,
   onCreate,
   onEdit,
+  onTogglePin,
 }: {
   projects: Project[];
+  recentIds: string[];
   onOpen: (id: string) => void;
   onCreate: () => void;
   onEdit: (id: string) => void;
+  onTogglePin: (project: Project) => void;
 }) {
+  const [view, setView] = useState<HomeView>(loadHomeView);
+  const changeView = (next: HomeView) => {
+    setView(next);
+    saveHomeView(next);
+  };
+
+  const pinned = useMemo(() => projects.filter((p) => p.pinned).sort(byName), [projects]);
+  // Récents : hors épinglés (déjà en tête), dans l'ordre d'ouverture.
+  const recents = useMemo(() => {
+    const byId = new Map(projects.map((p) => [p.id, p]));
+    return recentIds
+      .map((id) => byId.get(id))
+      .filter((p): p is Project => !!p && !p.pinned)
+      .slice(0, 6);
+  }, [projects, recentIds]);
+  const all = useMemo(() => [...projects].sort(byName), [projects]);
+
+  const actions: TileActions = { onOpen, onEdit, onTogglePin };
+
   return (
-    <div className="launcher">
-      <div className="launcher-grid">
-        {projects.map((p) => {
-          const expiry = projectExpiry(p);
-          return (
-          <div className="launcher-cell" key={p.id}>
-            <button
-              type="button"
-              className="launcher-tile"
-              onClick={() => onOpen(p.id)}
-              title={p.name}
-            >
-              <span className="launcher-icon">
-                {p.icon ? (
-                  <img src={p.icon} alt="" />
-                ) : (
-                  <span className="icon-placeholder">
-                    {p.name.trim().charAt(0).toUpperCase() || "?"}
-                  </span>
-                )}
-                {expiry.worst && (
-                  <span
-                    className={`launcher-dot launcher-dot--${expiry.worst}`}
-                    title={
-                      expiry.worst === "expired"
-                        ? `${expiry.count} entrée(s) expirée(s) ou à renouveler`
-                        : `${expiry.count} entrée(s) à renouveler bientôt`
-                    }
-                    aria-label={`${expiry.count} entrée(s) à renouveler`}
-                  >
-                    {expiry.count}
-                  </span>
-                )}
-              </span>
-              <span className="launcher-name">{p.name}</span>
-            </button>
-            <button
-              type="button"
-              className="launcher-edit"
-              onClick={() => onEdit(p.id)}
-              aria-label={`Modifier ${p.name}`}
-              title="Modifier le projet / l'icône"
-            >
-              <EditIcon size={16} />
-            </button>
+    <div className="home">
+      {pinned.length > 0 && (
+        <HomeSection title="Épinglés">
+          <div className="launcher-grid launcher-grid--lg">
+            {pinned.map((p) => (
+              <ProjectTile key={p.id} project={p} {...actions} />
+            ))}
           </div>
-          );
-        })}
-        <div className="launcher-cell">
-          <button
-            type="button"
-            className="launcher-tile launcher-tile-add"
-            onClick={onCreate}
-            title="Nouveau projet"
-          >
-            <span className="launcher-icon">
-              <PlusIcon size={40} />
-            </span>
-            <span className="launcher-name">Nouveau</span>
-          </button>
-        </div>
-      </div>
+        </HomeSection>
+      )}
+
+      {recents.length > 0 && (
+        <HomeSection title="Récents">
+          <div className="launcher-grid launcher-grid--md">
+            {recents.map((p) => (
+              <ProjectTile key={p.id} project={p} {...actions} />
+            ))}
+          </div>
+        </HomeSection>
+      )}
+
+      <HomeSection
+        title={`Tous les projets (${all.length})`}
+        actions={
+          <div className="home-section-tools">
+            <button
+              type="button"
+              className="btn-sm"
+              onClick={onCreate}
+              title="Nouveau projet"
+            >
+              <span className="row" style={{ gap: "0.3rem" }}>
+                <PlusIcon size={14} /> Nouveau
+              </span>
+            </button>
+            <div className="segmented" role="group" aria-label="Affichage">
+              <button
+                type="button"
+                className="btn-ghost btn-icon btn-sm"
+                aria-pressed={view === "grid"}
+                aria-label="Affichage en icônes"
+                title="Icônes"
+                onClick={() => changeView("grid")}
+              >
+                <GridIcon />
+              </button>
+              <button
+                type="button"
+                className="btn-ghost btn-icon btn-sm"
+                aria-pressed={view === "list"}
+                aria-label="Affichage en liste"
+                title="Liste"
+                onClick={() => changeView("list")}
+              >
+                <ListIcon />
+              </button>
+            </div>
+          </div>
+        }
+      >
+        {pinned.length === 0 && (
+          <p className="muted text-sm home-hint">
+            Astuce : épinglez vos projets favoris avec <StarIcon size={12} /> pour les
+            garder en haut de l'accueil.
+          </p>
+        )}
+        {view === "grid" ? (
+          <div className="launcher-grid launcher-grid--sm">
+            {all.map((p) => (
+              <ProjectTile key={p.id} project={p} {...actions} />
+            ))}
+          </div>
+        ) : (
+          <ul className="launcher-list">
+            {all.map((p) => (
+              <ProjectRow key={p.id} project={p} {...actions} />
+            ))}
+          </ul>
+        )}
+      </HomeSection>
     </div>
   );
 }
@@ -862,14 +1095,18 @@ function Dashboard({
 
 function SearchView({
   results,
+  projects,
+  onOpenProject,
   renderEntry,
   query,
 }: {
   results: { project: Project; entries: VaultEntry[] }[];
+  projects: Project[];
+  onOpenProject: (id: string) => void;
   renderEntry: (entry: VaultEntry, projectLabel?: string) => ReactNode;
   query: string;
 }) {
-  if (results.length === 0) {
+  if (results.length === 0 && projects.length === 0) {
     return (
       <div className="empty-state">
         Aucun résultat pour « {query.trim()} ».
@@ -881,6 +1118,24 @@ function SearchView({
       <p className="muted text-sm" style={{ marginBottom: "1rem" }}>
         Résultats pour « {query.trim()} »
       </p>
+      {projects.length > 0 && (
+        <section className="home-section">
+          <h4 className="home-section-title">Projets</h4>
+          <div className="project-chips">
+            {projects.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                className="project-chip"
+                onClick={() => onOpenProject(p.id)}
+              >
+                <ProjectIcon project={p} />
+                <span>{p.name}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
       {results.map(({ project, entries }) => (
         <section className="rubric-group" key={project.id}>
           <h4>{project.name}</h4>
