@@ -230,12 +230,20 @@
 }
 
 .passphrase-input {
-  display: flex;
-  gap: 0.35rem;
-  align-items: center;
+  position: relative;
+  width: 100%;
 }
 .passphrase-input input {
-  flex: 1;
+  width: 100%;
+  padding-right: 2.6rem;
+}
+.passphrase-input .btn-icon {
+  position: absolute;
+  right: 0.45rem;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 0.25rem;
+  color: var(--muted);
 }
 
 /* Écran de verrouillage */
