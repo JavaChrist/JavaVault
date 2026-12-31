@@ -1,6 +1,6 @@
 // Création / édition d'une entrée (clé, variable, document JSON…).
 
-import { useRef, useState } from "react";
+import { useRef, useState, type FocusEvent } from "react";
 import { Modal } from "@/components/Modal";
 import { useConfirm } from "@/components/ConfirmProvider";
 import { classifyJson, classifyName } from "@/vault/classify";
@@ -85,7 +85,14 @@ export function EntryModal({
   const [addingRubric, setAddingRubric] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Suggestion automatique de rubrique tant que l'utilisateur n'a pas choisi.
-  const [rubricTouched, setRubricTouched] = useState(Boolean(initial));
+  // Ref (pas du state) : le blur du nom et le change du <select> peuvent
+  // arriver dans le même tick (clic dans « Valeur » après une sélection), et
+  // un state React serait alors encore faux → classifyName écrasait la rubrique
+  // par « Autres ».
+  const rubricTouchedRef = useRef(Boolean(initial));
+  const markRubricTouched = () => {
+    rubricTouchedRef.current = true;
+  };
 
   const dirty =
     name !== (initial?.name ?? "") ||
@@ -108,10 +115,18 @@ export function EntryModal({
     if (ok) onClose();
   };
 
-  const onNameBlur = () => {
-    if (!rubricTouched && name.trim()) {
-      setRubric(classifyName(name.trim()));
-    }
+  const onNameBlur = (e: FocusEvent<HTMLInputElement>) => {
+    const next = e.relatedTarget;
+    if (next instanceof HTMLElement && next.id === "e-rubric") return;
+    const currentName = e.currentTarget.value.trim();
+    if (!currentName) return;
+    // Microtâche : laisse pointerdown/change du <select> marquer « touched »
+    // avant d'éventuellement proposer une rubrique.
+    queueMicrotask(() => {
+      if (!rubricTouchedRef.current) {
+        setRubric(classifyName(currentName));
+      }
+    });
   };
 
   const onRubricChange = (val: string) => {
@@ -119,7 +134,7 @@ export function EntryModal({
       setAddingRubric(true);
       return;
     }
-    setRubricTouched(true);
+    markRubricTouched();
     setRubric(val);
   };
 
@@ -128,7 +143,7 @@ export function EntryModal({
     if (!r) return;
     onAddRubric(r);
     setRubric(r);
-    setRubricTouched(true);
+    markRubricTouched();
     setAddingRubric(false);
     setNewRubric("");
   };
@@ -143,7 +158,7 @@ export function EntryModal({
       setFileName(file.name);
       setHasFile(true);
       if (!name.trim()) setName(file.name);
-      if (!rubricTouched) {
+      if (!rubricTouchedRef.current) {
         setRubric(
           kind === "json" ? classifyJson(file.name, text) : classifyName(file.name),
         );
@@ -272,6 +287,8 @@ export function EntryModal({
             <select
               id="e-rubric"
               value={rubric}
+              onPointerDown={markRubricTouched}
+              onFocus={markRubricTouched}
               onChange={(e) => onRubricChange(e.target.value)}
             >
               {sortRubrics(rubrics).map((r) => (
