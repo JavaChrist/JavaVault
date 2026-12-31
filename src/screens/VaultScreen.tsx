@@ -107,6 +107,7 @@ export function VaultScreen() {
   // Filtre « à renouveler » : n'affiche que les entrées expirées ou proches (≤ 30 j).
   const [expiringOnly, setExpiringOnly] = useState(false);
   const [modal, setModal] = useState<ModalState>(null);
+  const [lastUsedRubric, setLastUsedRubric] = useState<Rubric | null>(null);
   // Projets ouverts récemment sur cet appareil (identifiants seulement).
   const [recentIds, setRecentIds] = useState<string[]>(loadRecentIds);
 
@@ -245,6 +246,7 @@ export function VaultScreen() {
       }
       p.updatedAt = now;
     });
+    if (!existing) setLastUsedRubric(draft.rubric);
     setModal(null);
     toast.show(existing ? "Entrée mise à jour" : "Entrée ajoutée", "success");
   };
@@ -812,7 +814,7 @@ export function VaultScreen() {
           rubrics={rubrics}
           initial={modal.entry}
           presetValue={modal.presetValue}
-          defaultRubric={rubricFilter ?? undefined}
+          defaultRubric={rubricFilter ?? lastUsedRubric ?? undefined}
           onClose={() => setModal(null)}
           onSave={(draft) => saveEntry(draft, modal.entry)}
           onAddRubric={addRubric}
